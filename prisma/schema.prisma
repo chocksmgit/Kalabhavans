@@ -1,6 +1,15 @@
 // Kalabhavans.com — Prisma schema
 // Matches the database design in the "Website Development" project doc
 // (kalabhavans-website-plan.md, section 9).
+//
+// v1.7: added @@index on every foreign-key column Supabase's performance
+// advisor flagged as unindexed (ownerId, userId/tagId/recipeId/commentId/
+// reporterId across Recipe/Rating/Comment/Favorite/RecipeTag/Report) — these
+// indexes were also applied directly to the live database via SQL since this
+// project has no prisma/migrations history to run `migrate deploy` from
+// (DEPLOYMENT.md's workflow is schema.prisma + manually-applied SQL, not
+// migrate). Keep schema.prisma in sync with the live DB rather than relying
+// on a migration to carry this forward.
 
 generator client {
   provider = "prisma-client-js"
@@ -154,6 +163,7 @@ model Recipe {
   @@index([diet])
   @@index([isStreetFood])
   @@index([avgRating])
+  @@index([ownerId])
   @@map("recipes")
 }
 
@@ -198,6 +208,7 @@ model RecipeTag {
   tag      Tag    @relation(fields: [tagId], references: [id], onDelete: Cascade)
 
   @@id([recipeId, tagId])
+  @@index([tagId])
   @@map("recipe_tags")
 }
 
@@ -215,6 +226,7 @@ model Rating {
   updatedAt DateTime @updatedAt
 
   @@unique([recipeId, userId])
+  @@index([userId])
   @@map("ratings")
 }
 
@@ -232,6 +244,7 @@ model Comment {
   reports Report[]
 
   @@index([recipeId])
+  @@index([userId])
   @@map("comments")
 }
 
@@ -243,6 +256,7 @@ model Favorite {
   createdAt DateTime @default(now())
 
   @@id([userId, recipeId])
+  @@index([recipeId])
   @@map("favorites")
 }
 
@@ -261,5 +275,8 @@ model Report {
   createdAt  DateTime     @default(now())
 
   @@index([status])
+  @@index([reporterId])
+  @@index([recipeId])
+  @@index([commentId])
   @@map("reports")
 }
