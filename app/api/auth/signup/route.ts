@@ -3,6 +3,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { prisma } from "@/lib/prisma";
 import { signUpSchema } from "@/lib/validations";
 import { ADMIN_EMAILS } from "@/lib/constants";
+import { isDisposableEmail } from "@/lib/disposable-email";
 
 export async function POST(request: Request) {
   const body = await request.json().catch(() => null);
@@ -20,6 +21,17 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Invalid input" }, { status: 400 });
   }
   const { firstName, lastName, email, phone, gender, ageGroup, address, password } = parsed.data;
+
+  // Second layer of bot defense alongside the honeypot above: reject known
+  // disposable/throwaway email providers. This catches bots careful enough
+  // to skip hidden fields but that still use a one-time inbox. Same
+  // generic-error treatment as the honeypot — don't reveal why it failed.
+  if (isDisposableEmail(email)) {
+    return NextResponse.json(
+      { error: "Please sign up with a permanent email address." },
+      { status: 400 }
+    );
+  }
 
   const supabase = await createSupabaseServerClient();
 
